@@ -11,7 +11,7 @@ and no user data, and its logs only print check names with pass or fail.
 | Check | Fails when |
 |---|---|
 | Website home, privacy, terms; admin sign-in | not HTTP 200 |
-| Backend health (`ops-health` in Supabase) | edge function errors in 15 min, a scheduled job's last run failed, 3+ failed database-to-function calls in 15 min, 5+ bounces or any spam complaint in 24 h, active jobs without match data |
+| Backend health (`ops-health` in Supabase) | edge function errors in 15 min, a scheduled job's last run failed, 3+ failed database-to-function calls in 15 min, 5+ bounces or any spam complaint in 24 h, active jobs without match data, the database 70% busy or under 10% memory free |
 | Sign-in, jobs and profile | the flagged monitor account can't sign in or read jobs and its own profile |
 | Stripe and Resend webhook endpoints | an unsigned request isn't refused with a 4xx |
 | SSL certificates | expiring within 14 days |
