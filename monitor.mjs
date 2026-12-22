@@ -22,9 +22,9 @@ const PAGES = {
   "Website home": "https://talentsouq.it.com/",
   "Website privacy page": "https://talentsouq.it.com/privacy",
   "Website terms page": "https://talentsouq.it.com/terms",
-  "Admin sign-in page": "https://karehan-admin.vercel.app/login",
+  "Admin sign-in page": "https://admin.talentsouq.it.com/login",
 };
-const SSL_HOSTS = ["talentsouq.it.com", "karehan-admin.vercel.app", new URL(SUPABASE_URL).host];
+const SSL_HOSTS = ["talentsouq.it.com", "admin.talentsouq.it.com", new URL(SUPABASE_URL).host];
 
 // ---------- helpers ----------
 
