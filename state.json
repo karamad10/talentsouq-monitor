@@ -1,1 +1,6 @@
-{ "checks": {} }
+{
+  "checks": {},
+  "skipped": [
+    "Sign-in, jobs and profile"
+  ]
+}
