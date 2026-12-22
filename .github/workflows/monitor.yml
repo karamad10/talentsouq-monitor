@@ -6,7 +6,7 @@ on:
     paths: ["monitor.mjs", "monitor.test.mjs"]
   pull_request:
   schedule:
-    - cron: "*/10 * * * *" # every 10 minutes (GitHub may run it a few minutes late)
+    - cron: "4-54/10 * * * *" # every 10 minutes, away from the full hour, when GitHub skips runs
     - cron: "0 5 * * *"    # 09:00 Dubai: daily summary email
   workflow_dispatch:
     inputs:

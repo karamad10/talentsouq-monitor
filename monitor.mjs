@@ -90,6 +90,8 @@ async function checkOpsHealth() {
   if (r.status !== 200) return fail(name, `ops-health returned ${describe(r)}`);
   let body;
   try { body = JSON.parse(r.text); } catch { return fail(name, "ops-health returned something that is not JSON"); }
+  // Only whether there is a reading; the figures stay out of this public log.
+  console.log(`database load reading: ${body.health?.database ? "yes" : "no"}`);
   return body.ok ? pass(name) : fail(name, body.problems.join("\n"));
 }
 
