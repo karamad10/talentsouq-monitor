@@ -92,7 +92,7 @@ async function checkOpsHealth() {
 async function checkSignIn() {
   const name = "Sign-in, jobs and profile";
   if (!env.MONITOR_EMAIL || !env.MONITOR_PASSWORD || !env.SUPABASE_ANON_KEY) {
-    return fail(name, "Monitor account secrets are not set in the monitor repo");
+    return { name, ok: true, skipped: true, detail: "Monitor account secrets are not set in the monitor repo" };
   }
   const key = env.SUPABASE_ANON_KEY;
   const auth = await httpRetry(`${SUPABASE_URL}/auth/v1/token?grant_type=password`, {
@@ -217,7 +217,7 @@ export function decide(state, results, now = new Date().toISOString()) {
 
 async function check() {
   const results = await runChecks();
-  for (const r of results) console.log(`${r.ok ? "PASS" : "FAIL"}  ${r.name}`);
+  for (const r of results) console.log(`${r.skipped ? "SKIP" : r.ok ? "PASS" : "FAIL"}  ${r.name}`);
   const { next, down, up } = decide(loadState(), results);
   if (down.length) {
     const subject = down.length === 1 ? `🔴 TalentSouq: ${down[0].name}` : `🔴 TalentSouq: ${down.length} problems`;
@@ -229,6 +229,7 @@ async function check() {
     const subject = up.length === 1 ? `✅ Recovered: ${up[0].name}` : `✅ TalentSouq: ${up.length} problems cleared`;
     await notify("up", subject, up.map((r) => `${r.name} is working again (failing since ${r.since}).`).join("\n"));
   }
+  next.skipped = results.filter((r) => r.skipped).map((r) => r.name);
   saveState(next);
 }
 
@@ -239,8 +240,10 @@ async function daily() {
   const text = open.length
     ? open.map(([name, c]) => `${name} (since ${c.since})\n${c.detail}`).join("\n\n")
     : "Every production check passed. If this email stops arriving, the monitor itself is down.";
+  const skipped = (state.skipped ?? []).length
+    ? `\n\nNot checked (setup missing): ${state.skipped.join(", ")}` : "";
   // Email only: the daily note shouldn't buzz a phone.
-  await sendEmail(subject, text);
+  await sendEmail(subject, text + skipped);
 }
 
 async function testAlert() {
