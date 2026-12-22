@@ -17,7 +17,7 @@ const FAILS_BEFORE_ALERT = 2; // two runs in a row, so one blip never pages anyo
 const SSL_WARN_DAYS = 14;
 const TIMEOUT_MS = 20_000;
 
-const SUPABASE_URL = env.SUPABASE_URL ?? "https://mosozzwqubqrbarrpijn.supabase.co";
+const SUPABASE_URL = env.SUPABASE_URL || "https://mosozzwqubqrbarrpijn.supabase.co";
 const PAGES = {
   "Website home": "https://talentsouq.it.com/",
   "Website privacy page": "https://talentsouq.it.com/privacy",
@@ -150,7 +150,7 @@ async function sendEmail(subject, text) {
     method: "POST",
     headers: { authorization: `Bearer ${env.RESEND_API_KEY}`, "content-type": "application/json" },
     body: JSON.stringify({
-      from: env.ALERT_EMAIL_FROM ?? "TalentSouq Monitor <monitor@talentsouq.it.com>",
+      from: env.ALERT_EMAIL_FROM || "TalentSouq Monitor <monitor@talentsouq.it.com>",
       to: env.ALERT_EMAIL_TO.split(",").map((s) => s.trim()),
       subject,
       text,
