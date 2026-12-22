@@ -156,7 +156,9 @@ async function sendEmail(subject, text) {
       text,
     }),
   });
-  console.log(`email: ${r.status === 200 ? "sent" : `failed (HTTP ${r.status})`}`);
+  let why = "";
+  try { why = JSON.parse(r.text).message ?? ""; } catch { /* not JSON */ }
+  console.log(`email: ${r.status === 200 ? "sent" : `failed (HTTP ${r.status}) ${why}`}`);
   return r.status === 200;
 }
 
