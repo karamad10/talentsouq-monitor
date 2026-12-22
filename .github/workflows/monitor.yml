@@ -1,0 +1,78 @@
+name: monitor
+
+on:
+  push:
+    branches: [main]
+    paths: ["monitor.mjs", "monitor.test.mjs"]
+  pull_request:
+  schedule:
+    - cron: "*/10 * * * *" # every 10 minutes (GitHub may run it a few minutes late)
+    - cron: "0 5 * * *"    # 09:00 Dubai: daily summary email
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: check, daily or test-alert
+        default: check
+        required: true
+
+permissions:
+  contents: write # to save state.json when something changes
+
+concurrency:
+  group: monitor
+  cancel-in-progress: false
+
+jobs:
+  run:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Pick the mode
+        id: mode
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "mode=${{ inputs.mode }}" >> "$GITHUB_OUTPUT"
+          elif [ "${{ github.event.schedule }}" = "0 5 * * *" ]; then
+            echo "mode=daily" >> "$GITHUB_OUTPUT"
+          else
+            echo "mode=check" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Run
+        run: node monitor.mjs "${{ steps.mode.outputs.mode }}"
+        env:
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          MONITOR_SECRET: ${{ secrets.MONITOR_SECRET }}
+          MONITOR_EMAIL: ${{ secrets.MONITOR_EMAIL }}
+          MONITOR_PASSWORD: ${{ secrets.MONITOR_PASSWORD }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          ALERT_EMAIL_TO: ${{ secrets.ALERT_EMAIL_TO }}
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+      # Save state when it changed. On the 1st of each month the daily run also
+      # commits a heartbeat, so GitHub never disables the schedule for 60 days
+      # of inactivity.
+      - name: Save state
+        if: always()
+        run: |
+          if [ "${{ steps.mode.outputs.mode }}" = "daily" ] && [ "$(date -u +%d)" = "01" ]; then
+            date -u +%FT%TZ > heartbeat
+          fi
+          git config user.name "talentsouq-monitor"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A state.json heartbeat 2>/dev/null || true
+          if ! git diff --cached --quiet; then
+            git commit -q -m "monitor: update state"
+            git pull -q --rebase && git push -q
+          fi
+
+  test:
+    if: github.event_name == 'push' || github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: node --test monitor.test.mjs

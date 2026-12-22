@@ -1,0 +1,1 @@
+{ "name": "talentsouq-monitor", "private": true, "type": "module", "scripts": { "test": "node --test monitor.test.mjs" } }
