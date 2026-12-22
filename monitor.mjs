@@ -34,9 +34,9 @@ async function http(url, opts = {}) {
   try {
     const res = await fetch(url, { redirect: "follow", ...opts, signal: ctrl.signal });
     const text = await res.text();
-    return { status: res.status, text };
+    return { status: res.status, text, headers: res.headers };
   } catch (e) {
-    return { status: 0, text: e.name === "AbortError" ? "timed out" : String(e.message ?? e) };
+    return { status: 0, headers: new Headers(), text: e.name === "AbortError" ? "timed out" : String(e.message ?? e) };
   } finally {
     clearTimeout(timer);
   }
@@ -71,7 +71,11 @@ function certDaysLeft(host) {
 async function checkPages() {
   return Promise.all(Object.entries(PAGES).map(async ([name, url]) => {
     const r = await httpRetry(url);
-    return r.status === 200 ? pass(name) : fail(name, `${url} returned ${describe(r)}`);
+    if (r.status === 200) return pass(name);
+    // Before launch the website asks for a password on most pages. That prompt
+    // means the site is up; any other 401 does not.
+    const prelaunch = r.status === 401 && /pre-launch/i.test(r.headers.get("www-authenticate") ?? "");
+    return prelaunch ? pass(name) : fail(name, `${url} returned ${describe(r)}`);
   }));
 }
 
