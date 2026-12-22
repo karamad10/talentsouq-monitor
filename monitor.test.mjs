@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { decide } from "./monitor.mjs";
+import { decide, needsRecheck } from "./monitor.mjs";
 
 const ok = (name) => ({ name, ok: true, detail: "" });
 const bad = (name) => ({ name, ok: false, detail: "broken" });
@@ -28,4 +28,15 @@ test("recovery is announced only for checks that alerted", () => {
   d = decide(d.next, [ok("real")]);
   assert.deepEqual(d.up.map((r) => r.name), ["real"]);
   assert.deepEqual(d.next.checks, {});
+});
+
+test("a new failure is checked again in the same run; one already announced isn't", () => {
+  const bad = [{ name: "Website home", ok: false, detail: "HTTP 500" }];
+  const first = decide({ checks: {} }, bad);
+  assert.equal(needsRecheck(first), true);
+  const second = decide(first.next, bad);
+  assert.equal(second.down.length, 1);
+  assert.equal(needsRecheck(second), false);
+  assert.equal(needsRecheck(decide(second.next, bad)), false);
+  assert.equal(needsRecheck(decide({ checks: {} }, [{ name: "Website home", ok: true }])), false);
 });
