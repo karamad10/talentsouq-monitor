@@ -7,7 +7,7 @@ on:
   pull_request:
   schedule:
     - cron: "4-54/10 * * * *" # every 10 minutes, away from the full hour, when GitHub skips runs
-    - cron: "0 5 * * *"    # 09:00 Dubai: daily summary email
+    - cron: "0 5 1 * *"      # 1st of the month: heartbeat, so GitHub keeps the schedule on
   workflow_dispatch:
     inputs:
       mode:
@@ -37,8 +37,6 @@ jobs:
         run: |
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
             echo "mode=${{ inputs.mode }}" >> "$GITHUB_OUTPUT"
-          elif [ "${{ github.event.schedule }}" = "0 5 * * *" ]; then
-            echo "mode=daily" >> "$GITHUB_OUTPUT"
           else
             echo "mode=check" >> "$GITHUB_OUTPUT"
           fi
@@ -53,14 +51,14 @@ jobs:
           RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
           ALERT_EMAIL_TO: ${{ secrets.ALERT_EMAIL_TO }}
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
-      # Save state when it changed. On the 1st of each month the daily run also
-      # commits a heartbeat, so GitHub never disables the schedule for 60 days
-      # of inactivity.
+      # Save state when it changed. On the 1st of each month any run also commits
+      # a heartbeat, so GitHub never disables the schedule for 60 days of
+      # inactivity. (Any run, because GitHub may skip the one meant for it.)
       - name: Save state
         if: always()
         run: |
-          if [ "${{ steps.mode.outputs.mode }}" = "daily" ] && [ "$(date -u +%d)" = "01" ]; then
-            date -u +%FT%TZ > heartbeat
+          if [ "$(date -u +%d)" = "01" ]; then
+            date -u +%F > heartbeat
           fi
           git config user.name "talentsouq-monitor"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

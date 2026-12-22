@@ -1,4 +1,7 @@
-// TalentSouq production monitor. Runs on GitHub Actions every 10 minutes.
+// TalentSouq production monitor: the second look, from outside Supabase.
+// The first look is the ops-alert function in the karehan repo, which the
+// database runs every 10 minutes. This one runs whenever GitHub starts it
+// (often late), and notices when ops-alert or Supabase itself has stopped.
 // No dependencies: Node 20+ only.
 //
 // This repo is PUBLIC (so Actions minutes are free), which means its logs are
@@ -14,6 +17,7 @@ import tls from "node:tls";
 const env = process.env;
 const STATE_FILE = new URL("./state.json", import.meta.url);
 const FAILS_BEFORE_ALERT = 2; // two runs in a row, so one blip never pages anyone
+const RECHECK_MS = 120_000; // GitHub's runs can be hours apart, so a failure is checked again in the same run
 const SSL_WARN_DAYS = 14;
 const TIMEOUT_MS = 20_000;
 
@@ -221,10 +225,25 @@ export function decide(state, results, now = new Date().toISOString()) {
 
 // ---------- modes ----------
 
-async function check() {
+/** Pure: is there a failure that nobody has been told about yet? */
+export function needsRecheck({ next, down }) {
+  return down.length === 0 && Object.values(next.checks).some((c) => !c.alerted);
+}
+
+async function look(state) {
   const results = await runChecks();
   for (const r of results) console.log(`${r.skipped ? "SKIP" : r.ok ? "PASS" : "FAIL"}  ${r.name}`);
-  const { next, down, up } = decide(loadState(), results);
+  return { results, ...decide(state, results) };
+}
+
+async function check() {
+  let seen = await look(loadState());
+  if (needsRecheck(seen) && seen.up.length === 0) {
+    console.log("checking again in 2 minutes");
+    await new Promise((r) => setTimeout(r, RECHECK_MS));
+    seen = await look(seen.next);
+  }
+  const { results, next, down, up } = seen;
   if (down.length) {
     const subject = down.length === 1 ? `🔴 TalentSouq: ${down[0].name}` : `🔴 TalentSouq: ${down.length} problems`;
     const text = down.map((r) => `${r.name}\n${r.detail}`).join("\n\n")
