@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { decide, needsRecheck } from "./monitor.mjs";
+import { decide, needsRecheck, webhookIsUp } from "./monitor.mjs";
 
 const ok = (name) => ({ name, ok: true, detail: "" });
 const bad = (name) => ({ name, ok: false, detail: "broken" });
@@ -39,4 +39,12 @@ test("a new failure is checked again in the same run; one already announced isn'
   assert.equal(needsRecheck(second), false);
   assert.equal(needsRecheck(decide(second.next, bad)), false);
   assert.equal(needsRecheck(decide({ checks: {} }, [{ name: "Website home", ok: true }])), false);
+});
+
+test("a webhook is up only when the function itself refuses the unsigned call", () => {
+  assert.equal(webhookIsUp(400, "bad signature: no header"), true);
+  assert.equal(webhookIsUp(401, "bad signature"), true);
+  assert.equal(webhookIsUp(401, '{"code":"UNAUTHORIZED_NO_AUTH_HEADER"}'), false);
+  assert.equal(webhookIsUp(500, "not configured"), false);
+  assert.equal(webhookIsUp(404, "not found"), false);
 });

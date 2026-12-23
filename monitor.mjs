@@ -122,19 +122,29 @@ async function checkSignIn() {
   if (profile.status !== 200 || JSON.parse(profile.text).length !== 1) {
     return fail(name, `Loading the profile failed: ${describe(profile)}`);
   }
+  // Close this session, or every run would leave one behind.
+  await http(`${SUPABASE_URL}/auth/v1/logout?scope=local`, { method: "POST", headers });
   return pass(name);
 }
 
+/**
+ * Pure: an unsigned request must be refused by the function itself, in its own
+ * words. Any other refusal (a login check in front of it) would turn away the
+ * real events too.
+ */
+export function webhookIsUp(status, text) {
+  return (status === 400 || status === 401) && text.startsWith("bad signature");
+}
+
 async function checkWebhooks() {
-  // Unsigned requests must be refused with a 4xx. A 404 means the function is
-  // gone, a 5xx means it is broken or missing its secret.
   const hooks = { "Stripe webhook endpoint": "stripe-webhook", "Resend webhook endpoint": "resend-webhook" };
   return Promise.all(Object.entries(hooks).map(async ([name, fn]) => {
     const r = await httpRetry(`${SUPABASE_URL}/functions/v1/${fn}`, {
       method: "POST", headers: { "content-type": "application/json" }, body: "{}",
     });
-    const healthy = r.status >= 400 && r.status < 500 && r.status !== 404;
-    return healthy ? pass(name) : fail(name, `Unsigned test request got ${describe(r)} (expected a 4xx refusal)`);
+    return webhookIsUp(r.status, r.text)
+      ? pass(name)
+      : fail(name, `Unsigned test request got ${describe(r)} (expected the function to answer "bad signature")`);
   }));
 }
 
